@@ -7,6 +7,11 @@ const {
 
 const ms = require("ms");
 
+const MIN_DURATION = 5 * 1000; // 5 giây
+const MAX_DURATION = 28 * 24 * 60 * 60 * 1000; // 28 ngày (giới hạn của Discord)
+
+const getModerationError = require("../../utils/getModerationError");
+
 module.exports = {
   /**
    *
@@ -22,10 +27,13 @@ module.exports = {
 
     await interaction.deferReply();
 
-    const targetUser = await interaction.guild.members.fetch(mentionable);
+    const targetUser = await interaction.guild.members
+      .fetch(mentionable)
+      .catch(() => null); // fetch() báo lỗi nếu không tìm thấy, nên chuyển thành null
 
-    if (!targetUser) {
-      await interaction.editReply("That user doesn't exist in this server.");
+    const moderationError = getModerationError(interaction, targetUser, "timeout");
+    if (moderationError) {
+      await interaction.editReply(moderationError);
       return;
     }
 
@@ -34,36 +42,17 @@ module.exports = {
       return;
     }
 
-    const msDuration = ms(duration);
+    // ms() trả về undefined nếu không hiểu chuỗi, và báo lỗi nếu chuỗi dài hơn 100 ký tự
+    const msDuration = duration.length <= 100 ? ms(duration) : undefined;
 
-    if (isNaN(msDuration)) {
+    if (msDuration === undefined) {
       await interaction.editReply("Please provide a valid timeout duration.");
       return;
     }
 
-    if (msDuration < 5000 || msDuration > 2.49e9) {
+    if (msDuration < MIN_DURATION || msDuration > MAX_DURATION) {
       await interaction.editReply(
-        "Timeout duration cannot be less than 5000 seconds or greater than 28 days"
-      );
-    }
-
-    // Determine the highest role position of the target user, the user running the command, and the bot.
-    const targetUserRolePosition = targetUser.roles.highest.position; // Highest role of the target user
-    const requestUserRolePosition = interaction.member.roles.highest.position; // Highest role of the user running the cmd
-    const botRolePosition = interaction.guild.members.me.roles.highest.position; // Highest role of the bot
-
-    // If the target user has the same or higher role than the user running the command, inform the user and exit.
-    if (targetUserRolePosition >= requestUserRolePosition) {
-      await interaction.editReply(
-        "You can't timeout that user because they have the same/higher role than you."
-      );
-      return;
-    }
-
-    // If the target user has the same or higher role than the bot, inform the user and exit.
-    if (targetUserRolePosition >= botRolePosition) {
-      await interaction.editReply(
-        "I can't timeout that user because they have the same role/higher role than me."
+        "Timeout duration cannot be less than 5 seconds or greater than 28 days."
       );
       return;
     }
@@ -84,12 +73,13 @@ module.exports = {
 
       await targetUser.timeout(msDuration, reason);
       await interaction.editReply(
-        `${targetUser} was time out for ${prettyMS(msDuration, {
+        `${targetUser} was timed out for ${prettyMS(msDuration, {
           verbose: true,
         })}.\nReason: ${reason}`
       );
     } catch (error) {
       console.log(`There was an error when timing out: ${error}`);
+      await interaction.editReply("Something went wrong. Please try again later.");
     }
   },
 
@@ -99,7 +89,7 @@ module.exports = {
     {
       name: "target-user",
       description: "The user you want to timeout",
-      type: ApplicationCommandOptionType.Mentionable,
+      type: ApplicationCommandOptionType.User,
       required: true,
     },
     {
@@ -115,6 +105,6 @@ module.exports = {
       required: false,
     },
   ],
-  permissionsRequired: [PermissionFlagsBits.MuteMembers],
-  botPermissions: [PermissionFlagsBits.MuteMembers],
+  permissionsRequired: [PermissionFlagsBits.ModerateMembers],
+  botPermissions: [PermissionFlagsBits.ModerateMembers],
 };

@@ -46,11 +46,14 @@ const roles = [
   },
 ];
 
-client.on("ready", async (c) => {
+client.on("clientReady", async (c) => {
   try {
-    const channel = await client.channels.cache.get("1316983665984536638");
+    const channel = client.channels.cache.get("1316983665984536638");
 
-    if (!channel) return;
+    if (!channel) {
+      console.log("Channel not found.");
+      process.exit(1);
+    }
 
     const row = new ActionRowBuilder();
 
@@ -71,6 +74,7 @@ client.on("ready", async (c) => {
     process.exit();
   } catch (error) {
     console.log(error);
+    process.exit(1);
   }
 });
 

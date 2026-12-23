@@ -23,7 +23,7 @@ module.exports = async (client, guildId) => {
     applicationCommands = await client.application.commands; // Lấy danh sách các lệnh toàn cục (global commands), áp dụng cho mọi server mà bot tham gia.
   }
 
-  applicationCommands.fetch(); // thực hiện truy vấn API Discord để lấy danh sách lệnh đầy đủ, đảm bảo dữ liệu được cập nhật và chính xác.
+  await applicationCommands.fetch(); // thực hiện truy vấn API Discord để lấy danh sách lệnh đầy đủ, đảm bảo dữ liệu được cập nhật và chính xác.
 
   return applicationCommands;
 };

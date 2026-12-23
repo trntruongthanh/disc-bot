@@ -23,19 +23,20 @@ module.exports = {
         .findOne(query)	Object hoặc null	Lấy tài liệu đầu tiên (có thể chậm hơn)
       */
       if (!(await AutoRole.exists({ guildId: interaction.guild.id }))) {
-        interaction.editReply(
+        await interaction.editReply(
           "Auto role has not been configured for this server. Use `/autorole-configure` to set it up"
         );
         return;
       }
 
       await AutoRole.findOneAndDelete({ guildId: interaction.guild.id });
-      interaction.editReply(
+      await interaction.editReply(
         "Auto role has been disabled for this server. Use `/autorole-configure` to set it up again."
       );
       
     } catch (error) {
-      console.log(error);
+      console.log(`Error with /autorole-disable: ${error}`);
+      await interaction.editReply("Something went wrong. Please try again later.");
     }
   },
 

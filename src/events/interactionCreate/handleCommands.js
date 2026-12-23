@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 const { devs, testServer } = require("../../../config.json");
 
 const getLocalCommands = require("../../utils/getLocalCommands");
@@ -28,9 +29,9 @@ module.exports = async (client, interaction) => {
     */
     if (commandObject.devOnly) {
       if (!devs.includes(interaction.member.id)) {
-        interaction.reply({
+        await interaction.reply({
           content: "Only developers are allowed to run this command.",
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return;
       }
@@ -44,9 +45,9 @@ module.exports = async (client, interaction) => {
     */
     if (commandObject.testOnly) {
       if (!(interaction.guild.id === testServer)) {
-        interaction.reply({
+        await interaction.reply({
           content: "This command cannot be run here.",
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return;
       }
@@ -101,9 +102,9 @@ module.exports = async (client, interaction) => {
     if (commandObject.permissionsRequired?.length) {
       for (const permission of commandObject.permissionsRequired) {
         if (!interaction.member.permissions.has(permission)) {
-          interaction.reply({
+          await interaction.reply({
             content: "Not enough permissions to run this command.",
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
           });
           return;
         }
@@ -122,9 +123,9 @@ module.exports = async (client, interaction) => {
         const bot = interaction.guild.members.me;
 
         if (!bot.permissions.has(permission)) {
-          interaction.reply({
+          await interaction.reply({
             content: "I don't have enough permissions.",
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
           });
           return;
         }
@@ -134,5 +135,14 @@ module.exports = async (client, interaction) => {
     await commandObject.callback(client, interaction);
   } catch (error) {
     console.log(`There was an error running this command: ${error}`);
+
+    // Luôn báo lại cho người dùng, nếu không Discord sẽ hiển thị "đang suy nghĩ..." mãi.
+    const content = "Something went wrong while running this command.";
+    const response =
+      interaction.deferred || interaction.replied
+        ? interaction.editReply(content)
+        : interaction.reply({ content, flags: MessageFlags.Ephemeral });
+
+    await response.catch(console.error);
   }
 };

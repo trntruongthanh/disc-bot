@@ -32,7 +32,7 @@ module.exports = {
    */
   callback: async (client, interaction) => {
     if (!interaction.inGuild()) {
-      interaction.reply("You can only run this command inside a server.");
+      await interaction.reply("You can only run this command inside a server.");
       return;
     }
 
@@ -64,7 +64,14 @@ module.exports = {
       Kết quả trả về là một đối tượng GuildMember, chứa nhiều thông tin chi tiết về người dùng trong server, ví dụ như tên người dùng, trạng thái, vai trò, và các thuộc tính khác.
       targetUserObj: Đây là đối tượng GuildMember của người dùng mà bạn đang muốn lấy thông tin (có thể là người gọi lệnh hoặc người được mention).
     */
-    const targetUserObj = await interaction.guild.members.fetch(targetUserId);
+    const targetUserObj = await interaction.guild.members
+      .fetch(targetUserId)
+      .catch(() => null);
+
+    if (!targetUserObj) {
+      await interaction.editReply("That user doesn't exist in this server.");
+      return;
+    }
 
     /*
       Level.findOne({...}): Truy vấn MongoDB để tìm một tài liệu (document) trong bảng Level khớp với điều kiện được cung cấp.
@@ -80,7 +87,7 @@ module.exports = {
     });
 
     if (!fetchedLevel) {
-      interaction.editReply(
+      await interaction.editReply(
         mentionedUserId
           ? `${targetUserObj.user.tag} doesn't have any levels yet. Try again when they chat a little more.`
           : "You don't have any levels yet. Chat a little more and try again."
@@ -151,7 +158,7 @@ module.exports = {
 
     const image = await card.build({ format: "png" });
     const attachment = new AttachmentBuilder(image);
-    interaction.editReply({ files: [attachment] });
+    await interaction.editReply({ files: [attachment] });
 
     // console.log(card);
   },
@@ -162,7 +169,7 @@ module.exports = {
     {
       name: "target-user",
       description: "The user whose level you want to see.",
-      type: ApplicationCommandOptionType.Mentionable,
+      type: ApplicationCommandOptionType.User,
     },
   ],
 };

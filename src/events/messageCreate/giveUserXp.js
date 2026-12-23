@@ -28,18 +28,21 @@ module.exports = async (client, message) => {
   /*
   !message.inGuild() → Nếu tin nhắn không trong server (VD: tin nhắn riêng tư), thì không làm gì.
   message.author.bot → Nếu tin nhắn đến từ bot khác, không cấp XP.
-  cooldowns.has(message.author.id) → Nếu user đang bị cooldown, bỏ qua để ngăn spam XP. */
+  cooldowns.has(cooldownKey) → Nếu user đang bị cooldown, bỏ qua để ngăn spam XP. */
+  // Cooldown tính riêng cho từng server
+  const cooldownKey = `${message.guildId}-${message.author.id}`;
+
   if (
     !message.inGuild() ||
     message.author.bot ||
-    cooldowns.has(message.author.id)
+    cooldowns.has(cooldownKey)
   )
     return;
 
-  cooldowns.add(message.author.id);
+  cooldowns.add(cooldownKey);
 
   setTimeout(() => {
-    cooldowns.delete(message.author.id); // Xóa cooldown sau 60 giây
+    cooldowns.delete(cooldownKey); // Xóa cooldown sau 60 giây
   }, 60000);
 
   //  Tạo query để tìm user trong database
@@ -67,19 +70,23 @@ module.exports = async (client, message) => {
         Nếu level.xp vượt quá số này, user lên cấp → tăng level lên 1, đặt lại xp = 0.
         Gửi tin nhắn chúc mừng trong kênh.
       */
+      let leveledUp = false;
+
       if (level.xp > calculateLevelXp(level.level)) {
         level.xp = 0;
         level.level += 1;
 
-        message.channel.send(
-          `${message.member} you have leveled up to level ${level.level}`
-        );
+        leveledUp = true;
       }
 
-      await level.save().catch((err) => {
-        console.log(`Error saving level: ${err}`);
-        return;
-      });
+      await level.save();
+
+      // Chỉ thông báo sau khi đã lưu thành công vào database
+      if (leveledUp) {
+        await message.channel.send(
+          `${message.author} you have leveled up to level ${level.level}`
+        );
+      }
     }
 
     // if (!level)
@@ -92,12 +99,6 @@ module.exports = async (client, message) => {
       });
 
       await newLevel.save();
-
-      cooldowns.add(message.author.id);
-
-      setTimeout(() => {
-        cooldowns.delete(message.author.id);
-      }, 60000);
     }
   } catch (error) {
     console.log(`Error giving xp: ${error}`);

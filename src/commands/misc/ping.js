@@ -68,6 +68,6 @@ module.exports = {
 
     const ping = reply.createdTimestamp - interaction.createdTimestamp;
     
-    interaction.editReply(`Pong! Client ${ping}ms | WebSocket: ${client.ws.ping}ms`)
+    await interaction.editReply(`Pong! Client ${ping}ms | WebSocket: ${client.ws.ping}ms`)
   },
 };

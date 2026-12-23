@@ -2,6 +2,7 @@ const {
   Client,
   Interaction,
   ApplicationCommandOptionType,
+  MessageFlags,
 } = require("discord.js");
 
 const User = require("../../models/User");
@@ -15,9 +16,9 @@ module.exports = {
 
   callback: async (client, interaction) => {
     if (!interaction.inGuild()) {
-      interaction.reply({
+      await interaction.reply({
         content: "You can only run this command inside a server.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -36,17 +37,18 @@ module.exports = {
       const user = await User.findOne(query);
 
       if (!user) {
-        interaction.editReply(`<@${targetUserId}> doesn't have a profile yet.`);
+        await interaction.editReply(`<@${targetUserId}> doesn't have a profile yet.`);
         return;
       }
 
-      interaction.editReply(
+      await interaction.editReply(
         targetUserId === interaction.member.id
           ? `Your balance is **${user.balance}**`
           : `<@${targetUserId}>'s balance is **${user.balance}**`
       );
     } catch (error) {
       console.log(`Error with /balance: ${error}`);
+      await interaction.editReply("Something went wrong. Please try again later.");
     }
   },
 

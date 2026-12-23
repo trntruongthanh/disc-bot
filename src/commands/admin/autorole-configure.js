@@ -14,6 +14,7 @@ const {
 } = require("discord.js");
 
 const AutoRole = require("../../models/AutoRole");
+const getRoleError = require("../../utils/getRoleError");
 
 module.exports = {
   /**
@@ -24,24 +25,30 @@ module.exports = {
 
   callback: async (client, interaction) => {
     if (!interaction.inGuild()) {
-      interaction.reply("You can only run this command inside a server.");
+      await interaction.reply("You can only run this command inside a server.");
       return;
     }
 
     // Khi người dùng nhập /autorole-configure role:@Member, bot sẽ lấy ID của role này
-    const targetRoleId = interaction.options.get("role").value;
-    console.log(targetRoleId);
+    const targetRole = interaction.options.getRole("role");
+    const targetRoleId = targetRole.id;
     
     try {
       await interaction.deferReply();
+
+      const roleError = getRoleError(interaction, targetRole);
+      if (roleError) {
+        await interaction.editReply(roleError);
+        return;
+      }
       
       // Tìm trong database xem server này đã có auto-role hay chưa.
       let autoRole = await AutoRole.findOne({ guildId: interaction.guild.id });
 
       if (autoRole) {
         if (autoRole.roleId === targetRoleId) {
-          interaction.editReply(
-            "Auto role has been already been configured for that role. To disable run `/autorole-disable.`"
+          await interaction.editReply(
+            "Auto role has already been configured for that role. To disable run `/autorole-disable`."
           );
           return;
         }
@@ -56,11 +63,12 @@ module.exports = {
 
       await autoRole.save();
 
-      interaction.editReply(
-        "Autorole has now been configured for that role. To disable run `/autorole-disable"
+      await interaction.editReply(
+        "Autorole has now been configured for that role. To disable run `/autorole-disable`."
       );
     } catch (error) {
-      console.log(error);
+      console.log(`Error with /autorole-configure: ${error}`);
+      await interaction.editReply("Something went wrong. Please try again later.");
     }
   },
 

@@ -2,7 +2,7 @@ require("dotenv").config();
 
 // REST: Là một lớp (class) trong thư viện discord.js, giúp thực hiện các yêu cầu REST API đến Discord.
 // Routes: Một đối tượng cung cấp các hàm giúp xây dựng đường dẫn (URL) cho các endpoint REST API, chẳng hạn như đường dẫn để đăng ký lệnh.
-const { REST, ApplicationCommandOptionType, Routes } = require("discord.js");
+const { REST, Routes } = require("discord.js");
 
 // Tạo danh sách các lệnh (commands) cần đăng ký
 
@@ -17,54 +17,18 @@ const { REST, ApplicationCommandOptionType, Routes } = require("discord.js");
 //   },
 // ];
 
-const commands = [
-  {
-    name: "hey",
-    description: "Replies with hey!",
-  },
-  {
-    name: "add",
-    description: "Adds two numbers",
-    options: [
-      {
-        name: "first-number",
-        description: "The first number",
-        type: ApplicationCommandOptionType.Number,
-        choices: [
-          {
-            name: "one",
-            value: 1,
-          },
-          {
-            name: "two",
-            value: 2,
-          },
-          {
-            name: "three",
-            value: 3,
-          },
-        ],
-        require: true,
-      },
-      {
-        name: "second-number",
-        description: "The second number",
-        type: ApplicationCommandOptionType.Number,
-        require: true,
-      },
-    ],
-  },
-  {
-    name: "embed",
-    description: "Sends an embed!",
-  },
-];
+/*
+  /hey, /add và /embed giờ nằm trong src/commands/misc và được 01registerCommands.js tự động đăng ký.
+  Danh sách rỗng sẽ XÓA toàn bộ lệnh toàn cục (global) cũ, tránh việc lệnh bị hiển thị 2 lần trong server.
+  Chạy một lần: npm run clear-global-commands
+*/
+const commands = [];
 
 const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
 
 (async () => {
   try {
-    console.log("Registering slash commands...");
+    console.log("Clearing global slash commands...");
 
     /*
       Nó nhận 2 tham số chính:
@@ -81,13 +45,13 @@ const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
     */
 
     await rest.put(
-      Routes.applicationCommands(process.env.CLIENT_ID, process.env.GUILD_ID), // process.env.GUILD_ID
+      Routes.applicationCommands(process.env.CLIENT_ID),
       {
         body: commands,
       }
     );
 
-    console.log("Slash commands were registered successfully");
+    console.log("Global slash commands were cleared successfully");
   } catch (error) {
     console.log(`There was an error: ${error}`);
   }

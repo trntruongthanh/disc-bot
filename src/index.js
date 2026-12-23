@@ -5,7 +5,7 @@ const {
   GatewayIntentBits,
   IntentsBitField,
   EmbedBuilder,
-  Embed,
+  MessageFlags,
   ActivityType,
 } = require("discord.js");
 
@@ -17,6 +17,8 @@ const client = new Client({
     IntentsBitField.Flags.GuildPresences,
     IntentsBitField.Flags.MessageContent,
   ],
+  // Chỉ cho phép ping người dùng, tránh việc bot lặp lại "@everyone" từ nội dung người khác nhập (VD: reason của /ban).
+  allowedMentions: { parse: ["users"], repliedUser: true },
 });
 
 const eventHandler = require("./handlers/eventHandler");
@@ -69,9 +71,10 @@ Toàn diện hơn, vì nó cho phép thay đổi cả hoạt động và trạng
 
     eventHandler(client);
 
-    client.login(process.env.TOKEN);
+    await client.login(process.env.TOKEN);
   } catch (error) {
     console.log(`Error: ${error}`);
+    process.exit(1); // Không kết nối được DB hoặc Discord thì dừng hẳn, tránh bot bị treo
   }
 })();
 
@@ -102,7 +105,7 @@ let activities = [
   },
 ];
 
-client.on("ready", (c) => {
+client.on("clientReady", (c) => {
   // const tenMinutes = 1 * 60 * 1000; // 10 phút = 10 * 60 * 1000 miligiây
 
   // setInterval(() => {
@@ -120,50 +123,11 @@ client.on("ready", (c) => {
   });
 });
 
-client.on("interactionCreate", (interaction) => {
-  if (!interaction.isChatInputCommand()) {
-    return;
-  }
-
-  if (interaction.commandName === "add") {
-    const num1 = interaction.options.get("first-number")?.value;
-    const num2 = interaction.options.get("second-number")?.value;
-
-    interaction.reply(`The sum is ${num1 + num2}`);
-  }
-
-  // ======================== EMBED LINK ==========================================
-
-  if (interaction.commandName === "embed") {
-    const embed = new EmbedBuilder()
-      .setTitle("Embed title")
-      .setDescription("This is an embed description")
-      .setColor("Random")
-      .addFields(
-        { name: "Regular field title", value: "Some value here" },
-        { name: "\u200B", value: "\u200B" },
-        { name: "Inline field title", value: "Some value here", inline: true },
-        { name: "Inline field title", value: "Some value here", inline: true }
-      )
-      .addFields({
-        name: "Inline field title",
-        value: "Some value here",
-        inline: true,
-      })
-      .setTimestamp()
-      .setFooter({ text: "This is an embed footer" });
-
-    interaction.reply({ embeds: [embed] });
-  }
-
-  if (interaction.commandName === "hey") {
-    interaction.reply("hey!");
-  }
-});
-
 //=====================================================================================
 
 client.on("messageCreate", (message) => {
+  if (message.author.bot) return;
+
   if (message.content === "embed") {
     const embed = new EmbedBuilder()
       .setColor("Random")
@@ -183,7 +147,7 @@ client.on("messageCreate", (message) => {
       )
       .setTimestamp()
       .setFooter({ text: "This is an embed footer" });
-    message.channel.send({ embeds: [embed] });
+    message.channel.send({ embeds: [embed] }).catch(console.error);
   }
 });
 
@@ -197,16 +161,16 @@ client.on("interactionCreate", async (interaction) => {
 
     /*
       Trì hoãn phản hồi lại cho người dùng (tránh bị lỗi timeout).
-      ephemeral: true nghĩa là chỉ người bấm mới thấy thông báo, người khác không thấy.
+      MessageFlags.Ephemeral nghĩa là chỉ người bấm mới thấy thông báo, người khác không thấy.
     */
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     // Dựa vào customId của nút (trùng với role.id trong file cũ), tìm vai trò tương ứng trong server.
     const role = interaction.guild.roles.cache.get(interaction.customId);
 
     // Nếu không tìm thấy role → trả lời báo lỗi và kết thúc.
     if (!role) {
-      interaction.editReply({
+      await interaction.editReply({
         content: "I couldn't find a role",
       });
 
@@ -235,6 +199,13 @@ client.on("interactionCreate", async (interaction) => {
     await interaction.editReply(`The role ${role} has been added`);
   } catch (error) {
     console.log(error);
+
+    // Thường gặp khi role của bot thấp hơn role cần gán
+    if (interaction.deferred) {
+      await interaction
+        .editReply("I couldn't update that role. Please check my permissions.")
+        .catch(console.error);
+    }
   }
 });
 
@@ -245,6 +216,6 @@ client.on("messageCreate", (message) => {
   }
 
   if (message.content === "hello") {
-    message.reply("hello!");
+    message.reply("hello!").catch(console.error);
   }
 });

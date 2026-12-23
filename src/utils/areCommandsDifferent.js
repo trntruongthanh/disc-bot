@@ -40,12 +40,15 @@ module.exports = (existingCommand, localCommand) => {
       if (
         localOption.description !== existingOption.description ||
         localOption.type !== existingOption.type ||
+        localOption.minValue !== existingOption.minValue ||
+        localOption.maxValue !== existingOption.maxValue ||
+        localOption.maxLength !== existingOption.maxLength ||
         (localOption.required || false) !== existingOption.required ||
         (localOption.choices?.length || 0) !==
           (existingOption.choices?.length || 0) ||
         areChoicesDifferent(
-          localOption.choices || [],
-          existingOption.choices || []
+          existingOption.choices || [],
+          localOption.choices || []
         )
       ) {
         return true;

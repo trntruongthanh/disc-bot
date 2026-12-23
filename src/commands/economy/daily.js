@@ -1,4 +1,4 @@
-const { Client, Interaction } = require("discord.js");
+const { Client, Interaction, MessageFlags } = require("discord.js");
 const User = require("../../models/User");
 
 const dailyAmount = 1000;
@@ -21,9 +21,9 @@ module.exports = {
     */
 
     if (!interaction.inGuild()) {
-      interaction.reply({
+      await interaction.reply({
         content: "You can only run this command inside a server.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -84,13 +84,27 @@ module.exports = {
           const remainingHours = Math.floor(remainingTime / (60 * 60 * 1000));                      // Số giờ còn lại làm tròn xuống.   Chia tổng thời gian còn lại (remainingTime) cho số mili-giây trong một giờ (60 phút * 60 giây * 1000 mili-giây).
           const remainingMinutes = Math.floor((remainingTime % (60 * 60 * 1000)) / (60 * 1000));    // Số phút còn lại làm tròn xuống.
 
-          interaction.editReply(
+          await interaction.editReply(
             `You must wait ${remainingHours} hours ${remainingMinutes} minutes to receive your reward!`
           );
           return;
         }
 
-        user.lastDaily = new Date();                // Nếu chưa nhận thưởng, cập nhật user.lastDaily thành ngày hiện tại.
+        /*
+          Đủ 24 giờ: cộng thưởng và cập nhật lastDaily trong cùng một thao tác.
+          Dùng $inc thay vì save() để không ghi đè số dư nếu /give hoặc /coinflip chạy cùng lúc.
+          Điều kiện lastDaily đảm bảo gọi lệnh 2 lần thật nhanh cũng chỉ nhận thưởng 1 lần.
+        */
+        user = await User.findOneAndUpdate(
+          { _id: user._id, lastDaily: user.lastDaily },
+          { $inc: { balance: dailyAmount }, $set: { lastDaily: new Date() } },
+          { new: true }
+        );
+
+        if (!user) {
+          await interaction.editReply("You have already collected your reward!");
+          return;
+        }
       } else {
 
         /*  
@@ -100,19 +114,19 @@ module.exports = {
         */
         user = new User({
           ...query,
+          balance: dailyAmount,
           lastDaily: new Date(),
         });
+
+        await user.save();
       }
 
-      user.balance += dailyAmount;
-
-      await user.save();
-
-      interaction.editReply(
+      await interaction.editReply(
         `${dailyAmount} was added to your balance. Your new balance is ${user.balance}`
       );
     } catch (error) {
       console.log(`Error with /daily: ${error}`);
+      await interaction.editReply("Something went wrong. Please try again later.");
     }
   },
 };

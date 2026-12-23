@@ -37,6 +37,8 @@ const {
   PermissionFlagsBits,
 } = require("discord.js");
 
+const getModerationError = require("../../utils/getModerationError");
+
 module.exports = {
   /**
    * This function is the callback for the "ban" command. It takes two parameters: client and interaction.
@@ -57,40 +59,13 @@ module.exports = {
     await interaction.deferReply();
 
     // Fetch the target user from the guild using their ID.
-    const targetUser = await interaction.guild.members.fetch(targetUserId);
+    const targetUser = await interaction.guild.members
+      .fetch(targetUserId)
+      .catch(() => null); // fetch() báo lỗi nếu không tìm thấy, nên chuyển thành null
 
-    // If the target user doesn't exist in the guild, inform the user and exit.
-    if (!targetUser) {
-      await interaction.editReply("That user doesn't exist in this server.");
-      return;
-    }
-
-    // If the target user is the server owner, inform the user that they can't be banned and exit
-    if (targetUserId === interaction.guild.ownerId) {
-      await interaction.editReply(
-        "You can't ban that user because they're the server owner."
-      );
-      return;
-    }
-
-    // Determine the highest role position of the target user, the user running the command, and the bot.
-    const targetUserRolePosition = targetUser.roles.highest.position; // Highest role of the target user
-    const requestUserRolePosition = interaction.member.roles.highest.position; // Highest role of the user running the cmd
-    const botRolePosition = interaction.guild.members.me.roles.highest.position; // Highest role of the bot
-
-    // If the target user has the same or higher role than the user running the command, inform the user and exit.
-    if (targetUserRolePosition >= requestUserRolePosition) {
-      await interaction.editReply(
-        "You can't ban that user because they have the same/higher role than you."
-      );
-      return;
-    }
-
-    // If the target user has the same or higher role than the bot, inform the user and exit.
-    if (targetUserRolePosition >= botRolePosition) {
-      await interaction.editReply(
-        "I can't ban that user because they have the same role/higher role than me."
-      );
+    const moderationError = getModerationError(interaction, targetUser, "ban");
+    if (moderationError) {
+      await interaction.editReply(moderationError);
       return;
     }
 
@@ -104,18 +79,19 @@ module.exports = {
     } catch (error) {
       // Log any errors that occur during the ban process.
       console.log(`There was an error when banning: ${error}`);
+      await interaction.editReply("Something went wrong. Please try again later.");
     }
   },
 
   name: "ban",
-  description: "Bans a members from this server.",
+  description: "Bans a member from this server.",
   //   devOnly: Boolean,
   //   testOnly: Boolean,
   options: [
     {
       name: "target-user",
       description: "The user you want to ban.",
-      type: ApplicationCommandOptionType.Mentionable, //  Dữ liệu được nhập vào phải là một đối tượng có thể đề cập (mentionable), như người dùng hoặc vai trò.
+      type: ApplicationCommandOptionType.User, // Chỉ cho phép chọn người dùng (Mentionable cho phép chọn cả role).
       required: true, // Người dùng bắt buộc phải cung cấp.
     },
     {
